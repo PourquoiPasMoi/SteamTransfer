@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steam Transfer</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="booting">
+  <!-- The approved lockup (design/logo/intro.html), drawn once. app.js stamps a copy into every
+       [data-logo] slot: the splash and the sidebar. Paths are used exactly as supplied. -->
+  <template id="logo-tpl">
+    <svg viewBox="25.36 0 1069.26 256" role="img" aria-label="Steam Transfer">
+        <g class="st-lockup">
+          <g class="st-mark">
+            <path class="st-half st-half--top" d="M81.61 64A24 24 0 0 1 105.61 40L148.7 40A24 24 0 0 1 165.67 80.97L122.58 124.06A24 24 0 0 1 81.61 107.09Z"/>
+            <path class="st-half st-half--bottom" d="M133.42 131.94A24 24 0 0 1 174.39 148.91L174.39 192A24 24 0 0 1 150.39 216L107.3 216A24 24 0 0 1 90.33 175.03Z"/>
+            <path class="st-trace" d="M152.87 70.31A30 37 0 1 0 128 128A30 37 0 1 1 103.13 185.69"/>
+          </g>
+          <g class="st-word">
+            <path class="st-glyph" style="--i:0" d="M302.45 84.99A25.62 26 0 1 0 282.26 127A7 7 0 0 0 282.26 113A11.62 12 0 1 1 291.41 93.61A7 7 0 0 0 302.45 84.99ZM282.26 127A11.62 12 0 1 1 273.11 146.39A7 7 0 0 0 262.07 155.01A25.62 26 0 1 0 282.26 113A7 7 0 0 0 282.26 127Z"/>
+            <path class="st-glyph" style="--i:1" d="M331.62 96.36L331.62 145.6A7 7 0 0 0 345.62 145.6L345.62 96.36A7 7 0 0 0 331.62 96.36ZM331.62 145.6A19.4 19.4 0 0 0 351.02 165A7 7 0 0 0 351.02 151A5.4 5.4 0 0 1 345.62 145.6A7 7 0 0 0 331.62 145.6ZM321.88 117L359.7 117A7 7 0 0 0 359.7 103L321.88 103A7 7 0 0 0 321.88 117Z"/>
+            <path class="st-glyph" style="--i:2" d="M380.7 141L428.7 141A7 7 0 0 0 428.7 127L380.7 127A7 7 0 0 0 380.7 141ZM435.7 134A31 31 0 1 0 427.73 154.75A7 7 0 0 0 417.33 145.37A17 17 0 1 1 421.7 134A7 7 0 0 0 435.7 134Z"/>
+            <path class="st-glyph" style="--i:3" d="M504.7 134A31 31 0 1 0 442.7 134A7 7 0 0 0 456.7 134A17 17 0 1 1 490.7 134A7 7 0 0 0 504.7 134ZM442.7 134A31 31 0 1 0 504.7 134A7 7 0 0 0 490.7 134A17 17 0 1 1 456.7 134A7 7 0 0 0 442.7 134ZM490.7 110L490.7 158A7 7 0 0 0 504.7 158L504.7 110A7 7 0 0 0 490.7 110Z"/>
+            <path class="st-glyph" style="--i:4" d="M511.7 110L511.7 158A7 7 0 0 0 525.7 158L525.7 110A7 7 0 0 0 511.7 110ZM525.7 124.86A7.86 7.86 0 0 1 541.42 124.86A7 7 0 0 0 555.42 124.86A21.86 21.86 0 0 0 511.7 124.86A7 7 0 0 0 525.7 124.86ZM541.42 124.86L541.42 158A7 7 0 0 0 555.42 158L555.42 124.86A7 7 0 0 0 541.42 124.86ZM555.42 124.86A7.86 7.86 0 0 1 571.14 124.86A7 7 0 0 0 585.14 124.86A21.86 21.86 0 0 0 541.42 124.86A7 7 0 0 0 555.42 124.86ZM571.14 124.86L571.14 158A7 7 0 0 0 585.14 158L585.14 124.86A7 7 0 0 0 571.14 124.86Z"/>
+            <path class="st-glyph" style="--i:5" d="M637.14 89L692.94 89A7 7 0 0 0 692.94 75L637.14 75A7 7 0 0 0 637.14 89ZM658.04 82L658.04 158A7 7 0 0 0 672.04 158L672.04 82A7 7 0 0 0 658.04 82Z"/>
+            <path class="st-glyph" style="--i:6" d="M700.74 110L700.74 158A7 7 0 0 0 714.74 158L714.74 110A7 7 0 0 0 700.74 110ZM714.74 125.55A8.55 8.55 0 0 1 723.29 117A7 7 0 0 0 723.29 103A22.55 22.55 0 0 0 700.74 125.55A7 7 0 0 0 714.74 125.55Z"/>
+            <path class="st-glyph" style="--i:7" d="M801.29 134A31 31 0 1 0 739.29 134A7 7 0 0 0 753.29 134A17 17 0 1 1 787.29 134A7 7 0 0 0 801.29 134ZM739.29 134A31 31 0 1 0 801.29 134A7 7 0 0 0 787.29 134A17 17 0 1 1 753.29 134A7 7 0 0 0 739.29 134ZM787.29 110L787.29 158A7 7 0 0 0 801.29 158L801.29 110A7 7 0 0 0 787.29 110Z"/>
+            <path class="st-glyph" style="--i:8" d="M808.29 110L808.29 158A7 7 0 0 0 822.29 158L822.29 110A7 7 0 0 0 808.29 110ZM822.29 127.28A10.28 10.28 0 0 1 842.85 127.28A7 7 0 0 0 856.85 127.28A24.28 24.28 0 0 0 808.29 127.28A7 7 0 0 0 822.29 127.28ZM842.85 127.28L842.85 158A7 7 0 0 0 856.85 158L856.85 127.28A7 7 0 0 0 842.85 127.28Z"/>
+            <path class="st-glyph" style="--i:9" d="M900.83 110.3A20.68 19 0 1 0 884.53 141A7 7 0 0 0 884.53 127A6.68 5 0 1 1 889.79 118.92A7 7 0 0 0 900.83 110.3ZM884.53 141A6.68 5 0 1 1 879.27 149.08A7 7 0 0 0 868.23 157.7A20.68 19 0 1 0 884.53 127A7 7 0 0 0 884.53 141Z"/>
+            <path class="st-glyph" style="--i:10" d="M942.95 158L942.95 100.6A7 7 0 0 0 928.95 100.6L928.95 158A7 7 0 0 0 942.95 158ZM942.95 100.6A11.6 11.6 0 0 1 954.55 89A7 7 0 0 0 954.55 75A25.6 25.6 0 0 0 928.95 100.6A7 7 0 0 0 942.95 100.6ZM954.55 89L958.55 89A7 7 0 0 0 958.55 75L954.55 75A7 7 0 0 0 954.55 89ZM919.21 117L957.03 117A7 7 0 0 0 957.03 103L919.21 103A7 7 0 0 0 919.21 117Z"/>
+            <path class="st-glyph" style="--i:11" d="M977.07 141L1025.07 141A7 7 0 0 0 1025.07 127L977.07 127A7 7 0 0 0 977.07 141ZM1032.07 134A31 31 0 1 0 1024.11 154.74A7 7 0 0 0 1013.71 145.38A17 17 0 1 1 1018.07 134A7 7 0 0 0 1032.07 134Z"/>
+            <path class="st-glyph" style="--i:12" d="M1039.07 110L1039.07 158A7 7 0 0 0 1053.07 158L1053.07 110A7 7 0 0 0 1039.07 110ZM1053.07 125.55A8.55 8.55 0 0 1 1061.63 117A7 7 0 0 0 1061.63 103A22.55 22.55 0 0 0 1039.07 125.55A7 7 0 0 0 1053.07 125.55Z"/>
+          </g>
+        </g>
+      </svg>
+  </template>
+
+  <!-- Line icons (lucide, ISC licence), 24px grid, 1.5 stroke, drawn once and used with <use>. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-backup" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect width="12" height="12" x="6" y="6" rx="2"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-pc" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+      <symbol id="i-library" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-enter" viewBox="0 0 24 24"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+      <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Opening: the approved intro (intro.js), then the lockup travels to the sidebar. -->
+  <div class="st-splash" id="stSplash" aria-label="Steam Transfer">
+    <div class="st-bg" id="stBg"></div>
+    <div class="st-logo" id="stLogo" data-logo role="img" aria-label="Steam Transfer"></div>
+  </div>
+
+  <div class="app" id="app">
+    <aside class="sidebar">
+      <div class="brand" data-tauri-drag-region>
+        <div class="brand-logo" id="brandLogo" data-logo data-tauri-drag-region role="img" aria-label="Steam Transfer"></div>
+      </div>
+      <nav class="nav" id="nav" role="tablist" aria-label="Mode">
+        <span class="nav-ind" id="navInd" aria-hidden="true"></span>
+        <button class="tab active" data-mode="backup" role="tab" aria-selected="true">
+          <svg class="ico" aria-hidden="true"><use href="#i-backup"/></svg>
+          <span class="tab-text"><span class="tab-title">Back up</span><span class="tab-sub">PC → drive</span></span>
+        </button>
+        <button class="tab" data-mode="restore" role="tab" aria-selected="false">
+          <svg class="ico" aria-hidden="true"><use href="#i-restore"/></svg>
+          <span class="tab-text"><span class="tab-title">Restore</span><span class="tab-sub">drive → PC</span></span>
+        </button>
+        <button class="tab" data-mode="move" role="tab" aria-selected="false">
+          <svg class="ico" aria-hidden="true"><use href="#i-move"/></svg>
+          <span class="tab-text"><span class="tab-title">Move</span><span class="tab-sub">library → library</span></span>
+        </button>
+        <button class="tab" data-mode="download" role="tab" aria-selected="false">
+          <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+          <span class="tab-text"><span class="tab-title">Download</span><span class="tab-sub">magnet → PC</span></span>
+        </button>
+      </nav>
+      <div class="side-foot">
+        <button class="version" id="version" title="Check for updates">v1.0.0</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar" data-tauri-drag-region>
+        <div class="search" id="searchBox" data-kind="empty">
+          <svg class="ico" aria-hidden="true"><use id="searchIcoUse" href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search">
+          <span class="keycap" aria-hidden="true">Ctrl F</span>
+          <button class="btn smart-go" id="smartGo" type="button" hidden></button>
+          <button class="site-chip" id="siteChip" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg><span id="siteChipText">Add website</span><svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+        </div>
+        <div class="titlebar-right" data-tauri-drag-region>
+          <button class="update-pill hidden" id="updatePill"></button>
+          <div class="window-controls">
+            <button id="winMin" aria-label="Minimise"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
+            <button id="winMax" aria-label="Maximise"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7"/></svg></button>
+            <button id="winClose" class="close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="location" id="location"></section>
+
+      <div class="filterbar">
+        <div class="filters" id="filters"></div>
+        <div class="page-count" id="pageCount"></div>
+      </div>
+
+      <main class="desk">
+        <div class="shelf" id="binder">
+          <div class="grid" id="grid"></div>
+        </div>
+      </main>
+
+      <footer class="dock" id="deck" data-state="idle">
+        <div class="dock-main">
+         <div class="dock-info">
+          <div class="dock-top">
+            <span class="dock-title" id="lcdTitle">Ready</span>
+            <span class="dock-pct" id="lcdPct"></span>
+          </div>
+          <div class="route" id="route">
+            <div class="node node-from"><svg class="ico" aria-hidden="true"><use id="routeFromIco" href="#i-pc"/></svg><span id="routeFrom"></span></div>
+            <div class="track" id="track">
+              <div class="rail"></div>
+              <div class="trail"><div class="flow"></div></div>
+              <div class="slot"></div>
+              <div class="tile" id="trayDisc"></div>
+            </div>
+            <div class="node node-to" id="nodeTo"><svg class="ico" aria-hidden="true"><use id="routeToIco" href="#i-folder"/></svg><span id="routeTo"></span></div>
+          </div>
+          <div class="dock-row dock-stats"><span id="lcdStats"></span><span id="lcdEta"></span></div>
+          <div class="dock-file" id="lcdFile"></div>
+         </div>
+          <section class="dock-flow idle" id="dockFlow" aria-label="Flow">
+            <div class="flow-head"><span class="flow-title">Flow<span class="flow-pct mono" id="flowPct"></span></span><span class="legend mono" id="flowLegend"></span></div>
+            <canvas id="flowCanvas" role="img" aria-label="Speed over the last minute"></canvas>
+          </section>
+        </div>
+        <div class="dock-side">
+          <button class="btn stop" id="stopBtn" disabled title="Stop (you can resume later)"><svg class="ico" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+          <div class="queue" id="queue">
+            <div class="queue-label">Up next</div>
+            <div class="queue-list" id="queueList"><span class="queue-empty">nothing queued</span></div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <div class="modal-root hidden" id="modalRoot"></div>
+
+  <script src="intro.js"></script>
+  <script src="flow.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

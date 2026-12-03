@@ -1,0 +1,90 @@
+/* Steam Transfer - design tokens. Every colour, radius, space, type size and motion value
+   the interface uses lives in this file, so the palette can be swapped here and nowhere else.
+   Brand colours (paper, citron) come from design/logo/ui-palette.css and are not signed off yet. */
+:root {
+  color-scheme: dark;
+
+  /* colour: one neutral ramp tinted slightly blue, one accent */
+  --st-bg: #0E1013;            /* app background, splash background */
+  --st-surface-1: #14171B;     /* sidebar, dock, dialogs */
+  --st-surface-2: #1B1F25;     /* cards, inputs, hover rows */
+  --st-surface-3: #232830;     /* pressed, selected, raised hover */
+  --st-border: #262B33;        /* hairlines, dividers */
+  --st-border-strong: #343A44; /* hover and focus-less outlines */
+
+  --st-text: #ECEAE4;
+  --st-text-dim: #9AA1AA;
+  --st-text-faint: #6B727B;    /* hints and disabled only */
+
+  --st-paper: #F3F0E8;         /* logo top half and wordmark */
+  --st-citron: #C9F158;        /* the one accent */
+  --st-citron-hover: #D6F57F;
+  --st-citron-soft: rgba(201, 241, 88, 0.14);
+  --st-citron-line: rgba(201, 241, 88, 0.34);
+  --st-on-citron: #12160A;
+  --st-trace: #F6FFD2;         /* splash only */
+  --st-citron-wash: rgba(201, 241, 88, 0.045);   /* splash background, as drawn in intro.html */
+  --st-citron-glow-1: rgba(201, 241, 88, 0.95);  /* splash trace glow (the only glow in the product) */
+  --st-citron-glow-2: rgba(201, 241, 88, 0.55);
+
+  --st-flow-up: #6FB3E8;       /* the upload line of the Flow graph; the download line is citron */
+
+  --st-danger: #FF6B5E;
+  --st-danger-soft: rgba(255, 107, 94, 0.14);
+  --st-danger-soft-hover: rgba(255, 107, 94, 0.22);
+  --st-danger-line: rgba(255, 107, 94, 0.28);
+  --st-danger-line-strong: rgba(255, 107, 94, 0.5);
+  --st-warn: #F2B84B;
+  --st-warn-soft: rgba(242, 184, 75, 0.14);
+
+  --st-scrim: rgba(7, 8, 10, 0.72);       /* behind dialogs */
+  --st-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);   /* floating only: dialogs, toasts */
+  --st-overlay: rgba(14, 16, 19, 0.8);    /* labels that sit on top of a cover */
+  --st-overlay-strong: rgba(14, 16, 19, 0.88);
+  --st-flow-mark: rgba(14, 16, 19, 0.55); /* moving marks on the travelled part of the route */
+  --st-edge: rgba(255, 255, 255, 0.07);   /* 1px inner edge on covers */
+  --st-text-bright: #FFFFFF;              /* hover on titles, white on a red button */
+  --st-close-hover: #C42B1C;              /* window close button, as Windows draws it */
+
+  /* radius: nested values are the outer one minus the padding between */
+  --st-radius-sm: 8px;
+  --st-radius: 12px;
+  --st-radius-lg: 18px;
+  --st-radius-pill: 999px;
+
+  /* space: 4px grid */
+  --st-1: 4px;
+  --st-2: 8px;
+  --st-3: 12px;
+  --st-4: 16px;
+  --st-5: 20px;
+  --st-6: 24px;
+  --st-7: 28px;
+  --st-8: 32px;
+
+  /* type */
+  --st-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --st-font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --st-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --st-fs-xs: 11px;
+  --st-fs-sm: 12px;
+  --st-fs: 13px;
+  --st-fs-md: 15px;
+  --st-fs-lg: 20px;
+  --st-fs-xl: 28px;
+
+  /* sizes of fixed parts */
+  --st-sidebar-w: 232px;
+  --st-topbar-h: 44px;
+  --st-dock-h: 164px;
+  --st-control-h: 32px;
+  --st-card-min: 152px;
+
+  /* motion: one curve, a few durations */
+  --st-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --st-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --st-t-fast: 120ms;
+  --st-t: 200ms;
+  --st-t-enter: 360ms;
+  --st-stagger: 24ms;
+}

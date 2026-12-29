@@ -26,7 +26,9 @@ interrupted move can be resumed.
 
 **Download** (magnet to PC). Paste a magnet link or open a `.torrent` file, choose where to save,
 and follow speed, peers and time left. Downloads can be paused at any stage and continue after a
-restart. Upload and download speed limits are in the Speed settings. Covers are found
+restart. A finished download shows as Done and stops uploading; turn on "Keep sharing after a
+download finishes" in the speed and sharing settings to keep seeding. Upload and download speed
+limits are in the same place. Covers are found
 automatically from the download name, or you can pick your own.
 
 Every copy is verified file by file (sizes, file count, total bytes). "Check every byte" compares a
@@ -38,6 +40,11 @@ On the Download page you can add a website you are allowed to search and then lo
 it by name. The app requests the site's search page (`?s=<title>`), opens the first result on the
 same site whose title contains your search, and takes the first magnet link and the artwork from
 that page. The magnet is then added to your downloads.
+
+When the page also lists links under an updates or patches heading (for example "Game
+Updates"), they are kept with the result. Opening the game's card shows them by name under
+"Game updates". A magnet link has a Download button and is added as its own download; any other
+link is shown as text that opens in your browser, so you can download it by hand.
 
 The app starts with no websites. It reads ordinary server-rendered HTML only; sites that build
 their pages with JavaScript or need a sign-in are not supported. Results never follow a link to a

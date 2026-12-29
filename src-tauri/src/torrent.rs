@@ -14,7 +14,7 @@ use librqbit::api::TorrentIdOrHash;
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, Session, SessionOptions, SessionPersistenceConfig};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::OnceCell;
 
@@ -39,7 +39,8 @@ pub struct TorrentDto {
     pub key: String,
     pub id: Option<usize>,
     pub name: String,
-    /// fetching | checking | downloading | seeding | paused | error
+    /// fetching | checking | downloading | seeding | done | paused | error.
+    /// "done" is fully downloaded and not sharing; "seeding" is fully downloaded and sharing.
     pub state: String,
     pub progress_bytes: u64,
     pub total_bytes: u64,
@@ -95,6 +96,8 @@ pub struct Torrents {
     next: AtomicU64,
     covers: Arc<Covers>,
     limits: Mutex<Limits>,
+    /// Keep sharing a download with others after it finishes. Off unless the user turns it on.
+    seed: AtomicBool,
 }
 
 /// Display name from a magnet link's `dn=` parameter, if any.
@@ -158,6 +161,11 @@ fn normalize_info_hash(hash: &str) -> Option<String> {
     Some(out)
 }
 
+/// True once every byte of a torrent is on disk, whether it is still sharing or stopped.
+fn is_complete(stats: &librqbit::TorrentStats) -> bool {
+    stats.finished || (stats.total_bytes > 0 && stats.progress_bytes >= stats.total_bytes)
+}
+
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -192,7 +200,30 @@ impl Torrents {
             pending: Mutex::new(Vec::new()),
             next: AtomicU64::new(1),
             limits: Mutex::new(Limits::default()),
+            seed: AtomicBool::new(false),
         })
+    }
+
+    /// Choose whether finished downloads keep sharing. Turning it on starts sharing the finished
+    /// ones again; turning it off stops them (here, and for every download that finishes later).
+    pub fn set_seeding(&self, on: bool) {
+        self.seed.store(on, Ordering::Relaxed);
+        let Some(session) = self.session.get() else { return };
+        let session = Arc::clone(session);
+        tauri::async_runtime::spawn(async move {
+            let finished: Vec<Arc<librqbit::ManagedTorrent>> = session.with_torrents(|iter| {
+                iter.filter(|(_, h)| {
+                    let stats = h.stats();
+                    let wanted = if on { librqbit::TorrentStatsState::Paused } else { librqbit::TorrentStatsState::Live };
+                    is_complete(&stats) && std::mem::discriminant(&stats.state) == std::mem::discriminant(&wanted)
+                })
+                .map(|(_, h)| Arc::clone(h))
+                .collect()
+            });
+            for handle in finished {
+                let _ = if on { session.unpause(&handle).await } else { session.pause(&handle).await };
+            }
+        });
     }
 
     fn apply_limits(session: &Session, limits: Limits) {
@@ -454,9 +485,13 @@ impl Torrents {
             .collect();
 
         let Some(session) = self.session.get() else { return out };
-        let mut items: Vec<TorrentDto> = session.with_torrents(|iter| {
+        let seed = self.seed.load(Ordering::Relaxed);
+        let listed: Vec<(TorrentDto, Option<Arc<librqbit::ManagedTorrent>>)> = session.with_torrents(|iter| {
             iter.map(|(id, handle)| {
                 let stats = handle.stats();
+                let complete = is_complete(&stats);
+                // a finished download stops sharing by itself unless sharing is turned on
+                let stop = !seed && complete && stats.error.is_none() && matches!(stats.state, librqbit::TorrentStatsState::Live);
                 let live = serde_json::to_value(&stats.live).unwrap_or_default();
                 let peer = |field: &str| live["snapshot"]["peer_stats"][field].as_u64().unwrap_or(0) as u32;
                 let (down, up) = stats
@@ -469,9 +504,11 @@ impl Torrents {
                 } else {
                     match &stats.state {
                         librqbit::TorrentStatsState::Initializing { .. } => "checking",
+                        librqbit::TorrentStatsState::Paused if complete => "done",
                         librqbit::TorrentStatsState::Paused => "paused",
                         librqbit::TorrentStatsState::Error => "error",
-                        librqbit::TorrentStatsState::Live if stats.finished => "seeding",
+                        librqbit::TorrentStatsState::Live if stop => "done",
+                        librqbit::TorrentStatsState::Live if complete => "seeding",
                         librqbit::TorrentStatsState::Live => "downloading",
                     }
                 };
@@ -484,8 +521,8 @@ impl Torrents {
                     .map(|f| covers::normalize(&f.to_string_lossy()) == covers::normalize(&name))
                     .unwrap_or(false)
                     .then_some(folder);
-                let cover = self.covers.url_for(&name, own_folder, stats.finished);
-                TorrentDto {
+                let cover = self.covers.url_for(&name, own_folder, complete);
+                let dto = TorrentDto {
                     key: format!("t{id}"),
                     id: Some(id),
                     cover,
@@ -502,10 +539,18 @@ impl Torrents {
                     error: stats.error.clone(),
                     folder: folder.to_string_lossy().into_owned(),
                     info_hash: Some(handle.info_hash().as_string()),
-                }
+                };
+                (dto, stop.then(|| Arc::clone(handle)))
             })
             .collect()
         });
+        let mut items = Vec::with_capacity(listed.len());
+        for (dto, stop) in listed {
+            if let Some(handle) = stop {
+                let _ = session.pause(&handle).await;
+            }
+            items.push(dto);
+        }
         items.sort_by_key(|t| t.id);
         out.extend(items);
         out

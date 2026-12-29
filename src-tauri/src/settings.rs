@@ -21,6 +21,8 @@ pub struct Settings {
     /// Torrent speed limits in KB/s (0 or missing = unlimited).
     pub torrent_down_kbps: Option<u32>,
     pub torrent_up_kbps: Option<u32>,
+    /// Keep sharing torrents after they finish downloading (missing = off).
+    pub torrent_seed: Option<bool>,
     /// Check GitHub for a new version at startup.
     pub auto_update_check: Option<bool>,
 }

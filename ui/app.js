@@ -212,14 +212,14 @@ const STICKERS = {
   move: { resume: ['Unfinished', 'resume'] },
   download: {
     fetching: ['Fetching info', 'queued'], checking: ['Checking', 'resume'], downloading: ['Downloading', 'busy'],
-    paused: ['Paused', 'muted'], seeding: ['Done', 'done'], error: ['Error', 'error'],
+    paused: ['Paused', 'muted'], seeding: ['Done', 'done'], done: ['Done', 'done'], error: ['Error', 'error'],
   },
   restore: { done: ['Installed', 'done'], update: ['Update', 'update'], resume: ['Unfinished', 'resume'], newer: ['PC is newer', 'muted'], broken: ['Incomplete', 'muted'] },
 };
 const ACTIONS = {
   backup: { new: 'Back up', resume: 'Resume', update: 'Update', done: 'Details' },
   move: { new: 'Move', resume: 'Resume' },
-  download: { fetching: 'Pause', checking: 'Pause', downloading: 'Pause', paused: 'Resume', seeding: 'Open', error: 'Remove' },
+  download: { fetching: 'Pause', checking: 'Pause', downloading: 'Pause', paused: 'Resume', seeding: 'Open', done: 'Open', error: 'Remove' },
   restore: { new: 'Restore', resume: 'Resume', update: 'Update', done: 'Details', newer: 'Details', broken: 'Unfinished' },
 };
 
@@ -293,7 +293,7 @@ let nodeCache = new Map();   // item key -> { el, sig }, so a refresh only touch
 let renderToken = 0;
 const FIRST_CHUNK = 48;
 
-const cardSig = (it) => [S.mode, it.state, it.name, it.size, it.torrent ? torrentArtworkSources(it.torrent).join(',') : it.art || '', it.web ? it.web.kind : '', it.job?.queued || '', it.job?.kind || ''].join('|');
+const cardSig = (it) => [S.mode, it.state, it.name, it.size, it.torrent ? torrentArtworkSources(it.torrent).join(',') : it.art || '', it.web ? `${it.web.kind}${it.web.updates?.length || 0}` : '', it.job?.queued || '', it.job?.kind || ''].join('|');
 
 /** Draw the covers. `animate` plays the entrance (mode, filter or search changed); a plain refresh
  *  keeps unchanged cards as they are, so nothing flickers while a transfer runs. */
@@ -421,7 +421,8 @@ function webMeta(web) {
   if (web.state === 'added') return 'in transfers';
   if (web.state === 'done') return 'downloaded';
   if (web.state === 'error') return 'download failed';
-  return kind === 'magnet' ? 'magnet link' : kind === 'torrent' ? 'torrent file' : 'direct file';
+  const updates = web.updates?.length ? ` · ${web.updates.length} ${web.updates.length === 1 ? 'update' : 'updates'}` : '';
+  return (kind === 'magnet' ? 'magnet link' : kind === 'torrent' ? 'torrent file' : 'direct file') + updates;
 }
 
 function webActionLabel(web) {
@@ -479,7 +480,7 @@ function cardEl(item, i) {
   }, label, forward ? icon('arrow') : null);
   cover.append(h('div', { class: 'hover-action' }, action));
 
-  const open = () => (t ? openTorrentCase(t, cover) : w ? webPrimary(w) : openCase(item, cover));
+  const open = () => (t ? openTorrentCase(t, cover) : w ? openWebCase(w, cover) : openCase(item, cover));
   return h('div', {
     class: `card ${(!t && !w && item.state === 'busy') || (w && w.state === 'downloading') ? 'busy' : ''} ${!t && !w && item.state === 'queued' ? 'pending' : ''}`,
     role: 'button', tabindex: '0', style: `--i:${i}`, dataset: { key: item.key }, title: item.name,
@@ -1151,7 +1152,7 @@ async function torrentPrimary(t) {
   try {
     if (['downloading', 'checking', 'fetching'].includes(t.state)) await call('torrent_pause', { key: t.key });
     else if (t.state === 'paused') await call('torrent_resume', { key: t.key });
-    else if (t.state === 'seeding') await call('open_folder', { path: t.folder });
+    else if (t.state === 'seeding' || t.state === 'done') await call('open_folder', { path: t.folder });
     else if (t.state === 'error') return removeTorrent(t);
     await pollTorrents(true);
   } catch (e) { showError(e); }
@@ -1227,10 +1228,95 @@ function dedupeWebItems(items) {
   for (const item of (items || []).filter((entry) => entry.kind === 'magnet')) {
     const key = webTitleKey(item.name) || item.url;
     const existing = unique.get(key);
-    if (!existing) unique.set(key, { ...item });
-    else if (!existing.image && item.image) existing.image = item.image;
+    if (!existing) unique.set(key, { ...item, updates: cleanUpdates(item.updates) });
+    else {
+      if (!existing.image && item.image) existing.image = item.image;
+      // searching a title again picks up the updates the page lists now
+      if (item.updates?.length) existing.updates = cleanUpdates(item.updates);
+    }
   }
   return [...unique.values()];
+}
+
+function cleanUpdates(updates) {
+  return (Array.isArray(updates) ? updates : [])
+    .filter((update) => update && typeof update.url === 'string' && (isMagnet(update.url) || /^https?:\/\//i.test(update.url)))
+    .map(({ name, url }) => ({ name: String(name || 'Update'), url, kind: isMagnet(url) ? 'magnet' : 'link' }));
+}
+
+/** The website result a download came from, so its details can still offer that game's updates. */
+function webForTorrent(t) {
+  const hash = canonicalInfoHash(t.info_hash);
+  if (!hash) return null;
+  return S.dl.libraries.flatMap((library) => library.items || []).find((web) => magnetInfoHash(web.url) === hash) || null;
+}
+
+function updateInTransfers(update) {
+  const hash = magnetInfoHash(update.url);
+  return !!hash && S.dl.list.some((t) => canonicalInfoHash(t.info_hash) === hash);
+}
+
+const updatesSig = (updates) => (updates || []).map((update) => (updateInTransfers(update) ? 1 : 0)).join('');
+
+/** "Game updates" in a game's details: every update the page listed, by name. A magnet has its own
+ *  download button; any other link is text that opens in the browser, to download by hand. */
+function updatesSection(updates) {
+  if (!updates?.length) return null;
+  return h('section', { class: 'updates' },
+    h('h3', {}, 'Game updates', h('span', { class: 'updates-count' }, updates.length)),
+    h('ul', { class: 'update-list' }, updates.map((update) => {
+      if (update.kind === 'link') {
+        return h('li', { class: 'update-row' },
+          h('button', { class: 'update-link', title: update.url, onclick: () => call('open_link', { url: update.url }).catch(showError) }, update.name),
+          h('span', { class: 'update-host' }, linkHost(update.url)));
+      }
+      const added = updateInTransfers(update);
+      const button = h('button', { class: 'btn', disabled: added, onclick: () => addUpdate(update, button) }, added ? 'In transfers' : 'Download');
+      return h('li', { class: 'update-row' }, h('span', { class: 'update-name', title: update.name }, update.name), button);
+    })));
+}
+
+function linkHost(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+async function addUpdate(update, button) {
+  if (!S.dl.dir) await chooseDownloadDir();
+  if (!S.dl.dir) return;
+  button.disabled = true;
+  try {
+    await call('torrent_add', { link: update.url, folder: S.dl.dir });
+    setText(button, 'In transfers');
+    toast(`${update.name} added`, 'The update is now in your transfer list.', 'ok');
+    await pollTorrents(true);
+  } catch (e) { button.disabled = false; showError(e); }
+}
+
+/** Details of a website result: the game itself first, then its updates to pick from when the page lists any.
+ *  Opening the details never starts a download; only the buttons do. */
+function openWebCase(web, fromEl) {
+  const library = S.dl.libraries.find((entry) => (entry.items || []).includes(web));
+  const updates = web.updates || [];
+  const count = updates.length;
+  const hasLinks = updates.some((update) => update.kind === 'link');
+  const explain = !count ? 'Nothing is downloaded until you add it. Adding puts the game in your transfers and starts the download.'
+    : `This page lists ${count} ${count === 1 ? 'update' : 'updates'} for the game. Each one you download is added to your transfers on its own.${hasLinks ? ' Underlined names are web links: they open in your browser.' : ''}`;
+  const front = h('div', { class: 'case-front' });
+  fillArt(front, [front], { web, name: web.name, art: web.image });
+  const origin = fromEl ? fromEl.getBoundingClientRect() : null;
+  showModal(h('div', { class: `case ${origin ? 'flip' : ''}` }, front,
+    h('div', { class: 'liner' },
+      h('h2', {}, web.name),
+      h('div', { class: 'sub' }, 'Website result'),
+      h('dl', { class: 'facts' },
+        h('dt', {}, 'Found on'), h('dd', {}, library?.title || 'Website'),
+        h('dt', {}, 'Game'), h('dd', { class: web.state === 'added' ? 'good' : null }, web.state === 'added' ? 'In transfers' : 'Magnet link'),
+        h('dt', {}, 'Saves to'), h('dd', {}, S.dl.dir || 'not chosen yet')),
+      h('p', { class: 'explain' }, explain),
+      updatesSection(updates),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', disabled: web.state === 'added', onclick: () => { closeModal(); webPrimary(web); } }, webActionLabel(web))))), true);
+  flipFrom(front, origin);
 }
 
 function loadWebLibraries() {
@@ -1250,7 +1336,7 @@ function loadWebLibraries() {
 function saveWebLibraries() {
   const clean = S.dl.libraries.map((library) => ({
     id: library.id, source_url: library.source_url, title: library.title, image: library.image,
-    items: library.items.map(({ name, url, image, kind }) => ({ name, url, image, kind })),
+    items: library.items.map(({ name, url, image, kind, updates }) => ({ name, url, image, kind, updates: updates || [] })),
   }));
   localStorage.setItem('steam-transfer.web-libraries', JSON.stringify(clean));
   if (S.dl.libraryId) localStorage.setItem('steam-transfer.web-library', S.dl.libraryId);
@@ -1406,7 +1492,7 @@ function onWebProgress(progress) {
 function torrentFacts(t) {
   const rows = [];
   const add = (id, label, value, cls) => rows.push([id, label, value, cls || null]);
-  add('status', 'Status', { fetching: 'Fetching torrent info from peers (you can pause this)', checking: 'Checking existing files', downloading: 'Downloading', paused: 'Paused', seeding: 'Finished (sharing with others while the app is open)', error: 'Error' }[t.state], t.state === 'seeding' ? 'good' : t.state === 'error' ? 'warn-text' : null);
+  add('status', 'Status', { fetching: 'Fetching torrent info from peers (you can pause this)', checking: 'Checking existing files', downloading: 'Downloading', paused: 'Paused', done: 'Downloaded', seeding: 'Downloaded (sharing with others while the app is open)', error: 'Error' }[t.state], t.state === 'seeding' || t.state === 'done' ? 'good' : t.state === 'error' ? 'warn-text' : null);
   if (t.error) add('error', 'Problem', t.error, 'warn-text');
   if (t.total_bytes) add('size', 'Size', fmtBytes(t.total_bytes));
   if (t.total_bytes) add('done', 'Downloaded', `${fmtBytes(t.progress_bytes)} (${torrentPct(t).toFixed(1)}%)`);
@@ -1426,7 +1512,7 @@ function refreshOpenTorrent() {
   const t = S.dl.list.find((x) => x.key === openTorrent.key);
   if (!t) return;
   const rows = torrentFacts(t);
-  const layout = `${t.state}|${torrentArtworkSources(t).join('|')}|${rows.map((r) => r[0]).join(',')}`;
+  const layout = torrentLayout(t, rows);
   if (layout !== openTorrent.layout) return openTorrentCase(t);   // stage changed: rebuild
   if (t.total_bytes) setText(openTorrent.flowPct, `${torrentPct(t).toFixed(1)}%`);
   for (const [id, , value, cls] of rows) {
@@ -1436,6 +1522,8 @@ function refreshOpenTorrent() {
     dd.className = cls || '';
   }
 }
+
+const torrentLayout = (t, rows) => `${t.state}|${torrentArtworkSources(t).join('|')}|${rows.map((r) => r[0]).join(',')}|${updatesSig(webForTorrent(t)?.updates)}`;
 
 function openTorrentCase(t, fromEl) {
   const rows = torrentFacts(t);
@@ -1449,6 +1537,7 @@ function openTorrentCase(t, fromEl) {
   if (['downloading', 'checking', 'fetching'].includes(t.state)) actions.push(h('button', { class: 'btn', onclick: () => { closeModal(); torrentPrimary(t); } }, 'Pause'));
   if (t.state === 'paused') actions.push(h('button', { class: 'btn primary', onclick: () => { closeModal(); torrentPrimary(t); } }, 'Resume'));
   if (t.state === 'seeding') actions.push(h('button', { class: 'btn', onclick: () => { closeModal(); call('torrent_pause', { key: t.key }).then(() => pollTorrents(true)).catch(showError); } }, 'Stop sharing'));
+  if (t.state === 'done' && S.settings.torrent_seed) actions.push(h('button', { class: 'btn', onclick: () => { closeModal(); call('torrent_resume', { key: t.key }).then(() => pollTorrents(true)).catch(showError); } }, 'Share again'));
   actions.push(h('button', { class: 'btn', onclick: () => call('open_folder', { path: t.folder }).catch(showError) }, 'Open folder'));
   actions.push(h('button', { class: 'btn', onclick: () => changeCover(t) }, 'Change cover…'));
   if (t.cover) actions.push(h('button', { class: 'btn', onclick: () => resetCover(t) }, 'Reset cover'));
@@ -1464,8 +1553,9 @@ function openTorrentCase(t, fromEl) {
       h('div', { class: 'sub' }, 'Torrent download'),
       h('dl', { class: 'facts' }, facts),
       flow.panel,
+      updatesSection(webForTorrent(t)?.updates),
       h('div', { class: 'actions' }, actions))), true, () => { openTorrent = null; });
-  openTorrent = { key: t.key, layout: `${t.state}|${torrentArtworkSources(t).join('|')}|${rows.map((r) => r[0]).join(',')}`, cells, flowPct: flow.pct };
+  openTorrent = { key: t.key, layout: torrentLayout(t, rows), cells, flowPct: flow.pct };
   flipFrom(front, origin);
 }
 
@@ -1482,17 +1572,27 @@ async function openSpeedSettings() {
   };
   const down = field('Download', S.settings.torrent_down_kbps || 0);
   const up = field('Upload', S.settings.torrent_up_kbps || 0);
+  const share = h('input', { type: 'checkbox', checked: !!S.settings.torrent_seed });
   const extra = h('div', { class: 'speed-settings' }, down.row, up.row,
-    h('p', { class: 'speed-hint' }, 'Limits apply to all downloads together, straight away. Keeping some upload helps downloads stay fast.'));
-  const choice = await dialog('Download speed', '', [['Cancel', ''], ['Save', 'primary', 'save']], extra);
+    h('p', { class: 'speed-hint' }, 'Limits apply to all downloads together, straight away. Keeping some upload helps downloads stay fast.'),
+    h('div', { class: 'speed-row share-row' },
+      h('span', { class: 'speed-label' }, 'Sharing'),
+      h('label', { class: 'speed-unlimited' }, share, ' Keep sharing after a download finishes')),
+    h('p', { class: 'speed-hint' }, 'Off: a finished download stops uploading and shows as Done. On: it keeps uploading to others while the app is open.'));
+  const choice = await dialog('Speed and sharing', '', [['Cancel', ''], ['Save', 'primary', 'save']], extra);
   if (choice !== 'save') return;
   const downKbps = down.read(), upKbps = up.read();
   try {
+    if (share.checked !== !!S.settings.torrent_seed) {
+      await call('torrent_set_seeding', { on: share.checked });
+      S.settings.torrent_seed = share.checked;
+      pollTorrents(true);
+    }
     await call('torrent_set_limits', { downKbps, upKbps });
     S.settings.torrent_down_kbps = downKbps;
     S.settings.torrent_up_kbps = upKbps;
     renderLocation();
-    toast('Speed limits saved', `Download: ${downKbps ? fmtBytes(downKbps * 1024) + '/s' : 'no limit'} · Upload: ${upKbps ? fmtBytes(upKbps * 1024) + '/s' : 'no limit'}`, 'ok');
+    toast('Settings saved', `Download: ${downKbps ? fmtBytes(downKbps * 1024) + '/s' : 'no limit'} · Upload: ${upKbps ? fmtBytes(upKbps * 1024) + '/s' : 'no limit'} · Sharing ${S.settings.torrent_seed ? 'on' : 'off'}`, 'ok');
   } catch (e) { showError(e); }
 }
 
@@ -1929,9 +2029,9 @@ function openSaveMenu(anchor) {
       h('div', { class: 'menu-value mono' }, S.dl.dir || 'Not chosen yet'),
       menuItem({ icon: 'folder', label: 'Change folder…', onclick: chooseDownloadDir }),
       h('div', { class: 'menu-sep' }),
-      h('div', { class: 'menu-label' }, 'Speed limit'),
-      h('div', { class: 'menu-value mono' }, `Download ${rate(S.settings.torrent_down_kbps)} · Upload ${rate(S.settings.torrent_up_kbps)}`),
-      menuItem({ icon: 'gauge', label: 'Change speed limits…', onclick: openSpeedSettings }),
+      h('div', { class: 'menu-label' }, 'Speed and sharing'),
+      h('div', { class: 'menu-value mono' }, `Download ${rate(S.settings.torrent_down_kbps)} · Upload ${rate(S.settings.torrent_up_kbps)} · Sharing ${S.settings.torrent_seed ? 'on' : 'off'}`),
+      menuItem({ icon: 'gauge', label: 'Change speed and sharing…', onclick: openSpeedSettings }),
     );
   }, { align: 'left' });
 }
@@ -2102,12 +2202,12 @@ function stampLogos() {
   $('#brandLogo').classList.add('pending');
 }
 
-/** Splash (design/logo/intro.html, played by intro.js), then the lockup travels to the sidebar while the
+/** Splash (played by intro.js), then the lockup travels to the sidebar while the
  *  app rises in behind it. Any click or key skips ahead. Whatever happens, the app is never left hidden. */
 async function opening() {
   const splash = $('#stSplash'), body = document.body, brand = $('#brandLogo');
   const finish = () => { body.classList.remove('booting', 'entering'); brand.classList.remove('pending'); splash.remove(); };
-  const still = /intro=(d+)/.exec(location.hash);
+  const still = /intro=(\d+)/.exec(location.hash);
   if (still) { playSteamTransferIntro(splash, { at: +still[1] }); return; }   // preview: hold the splash at one moment
   const safety = setTimeout(finish, 9000);
   try {

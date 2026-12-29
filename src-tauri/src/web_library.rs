@@ -17,6 +17,8 @@ use crate::CmdResult;
 
 const MAX_HTML_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ITEMS: usize = 500;
+const MAX_UPDATES: usize = 60;
+const MAX_UPDATE_NAME: usize = 120;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct WebLibraryItem {
@@ -24,6 +26,27 @@ pub struct WebLibraryItem {
     pub url: String,
     pub image: Option<String>,
     pub kind: String,
+    /// Links listed under an "updates" heading on the same page, in page order.
+    pub updates: Vec<WebUpdate>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WebUpdate {
+    pub name: String,
+    pub url: String,
+    /// "magnet" for a magnet link the app can download, "link" for any other web address,
+    /// which is only ever opened in the browser.
+    pub kind: String,
+}
+
+/// Open a web address in the default browser.
+pub fn open_link(raw_url: &str) -> CmdResult<()> {
+    let url = http_url(raw_url)?;
+    std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url.as_str()])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the browser: {e}"))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -243,7 +266,7 @@ async fn search_at(client: &reqwest::Client, base: &Url, query: &str) -> CmdResu
         .ok_or_else(|| format!("No result title containing ‘{query}’ was found."))?;
     let (page_url, result_html) = fetch_html(client, result_url).await?;
     let page = parse_page(&page_url, &result_html);
-    let magnet = page.items.into_iter().next().ok_or_else(|| {
+    let (magnet, updates) = split_release(page.items, find_updates(&page_url, &result_html)).ok_or_else(|| {
         format!("The first matching result, ‘{result_title}’, did not contain a magnet link.")
     })?;
     Ok(WebLibraryItem {
@@ -251,7 +274,205 @@ async fn search_at(client: &reqwest::Client, base: &Url, query: &str) -> CmdResu
         url: magnet.url,
         image: magnet.image.or(page.image),
         kind: "magnet".into(),
+        updates,
     })
+}
+
+/// The main download of a page and its updates: the main one is the first magnet that is not
+/// listed under an updates heading (or simply the first, when every magnet is).
+fn split_release(
+    items: Vec<WebLibraryItem>,
+    mut updates: Vec<WebUpdate>,
+) -> Option<(WebLibraryItem, Vec<WebUpdate>)> {
+    let main_index = items
+        .iter()
+        .position(|item| !updates.iter().any(|update| update.url == item.url))
+        .unwrap_or(0);
+    let main = items.into_iter().nth(main_index)?;
+    updates.retain(|update| update.url != main.url);
+    Some((main, updates))
+}
+
+/// Links that sit under a heading naming updates or patches ("Game Updates"), each with the name
+/// the page gives it: magnets to download, and other web addresses to open in the browser.
+/// The section ends at the next heading.
+fn find_updates(base: &Url, source: &str) -> Vec<WebUpdate> {
+    let doc = Html::parse_document(source);
+    let image_sel = Selector::parse("img[src], img[data-src]").expect("constant selector");
+    let mut in_updates = false;
+    let mut seen = HashSet::new();
+    let mut updates: Vec<WebUpdate> = Vec::new();
+    for element in doc.root_element().descendants().filter_map(ElementRef::wrap) {
+        if let Some(magnet) = magnet_from_element(&element, &image_sel) {
+            if in_updates && updates.len() < MAX_UPDATES && seen.insert(magnet.clone()) {
+                let name = update_name(&element, &image_sel, &magnet, updates.len() + 1);
+                updates.push(WebUpdate {
+                    name,
+                    url: magnet,
+                    kind: "magnet".into(),
+                });
+            }
+            continue;
+        }
+        if in_updates && updates.len() < MAX_UPDATES && element.value().name() == "a" {
+            if let Some(url) = element
+                .value()
+                .attr("href")
+                .and_then(|href| outside_link(base, href))
+            {
+                if seen.insert(url.to_string()) {
+                    let label = element_label(&element, &image_sel);
+                    let name = if label.is_empty() {
+                        url.host_str().unwrap_or("Link").to_string()
+                    } else {
+                        shorten(&label)
+                    };
+                    updates.push(WebUpdate {
+                        name,
+                        url: url.to_string(),
+                        kind: "link".into(),
+                    });
+                }
+            }
+            continue;
+        }
+        if let Some(starts) = section_mark(&element) {
+            in_updates = starts;
+        }
+    }
+    updates
+}
+
+/// A web address an update link points at, or None for links that stay on this page.
+fn outside_link(base: &Url, href: &str) -> Option<Url> {
+    let href = href.trim();
+    if href.is_empty() || href.starts_with('#') {
+        return None;
+    }
+    let url = base.join(href).ok()?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return None;
+    }
+    let mut page = url.clone();
+    page.set_fragment(None);
+    let mut here = base.clone();
+    here.set_fragment(None);
+    (page != here).then_some(url)
+}
+
+fn element_text(element: &ElementRef<'_>) -> String {
+    clean_text(element.text().collect::<Vec<_>>().join(" "))
+}
+
+/// Some(true) when `element` is a heading that opens an updates section, Some(false) when it is a
+/// heading that closes one, None when it is not a heading at all.
+fn section_mark(element: &ElementRef<'_>) -> Option<bool> {
+    let name = element.value().name();
+    let heading = matches!(name, "h2" | "h3" | "h4" | "h5" | "h6" | "summary" | "legend" | "caption");
+    let bold = matches!(name, "strong" | "b");
+    let plain = matches!(name, "p" | "div" | "span" | "dt" | "th" | "td" | "li");
+    if !(heading || bold || plain || name == "h1") {
+        return None;
+    }
+    // the words of a link are its label, never a heading
+    let inside = |tag: &str| {
+        element
+            .ancestors()
+            .filter_map(ElementRef::wrap)
+            .any(|ancestor| ancestor.value().name() == tag)
+    };
+    if inside("a") {
+        return None;
+    }
+    // the page title often mentions an update ("Title + Update 3") without being a section
+    if name == "h1" {
+        return Some(false);
+    }
+    let text = element_text(element);
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().count() <= 48 && names_updates(&text) {
+        // plain text only counts when it stands by itself, without a link in it
+        let has_link = element
+            .descendants()
+            .filter_map(ElementRef::wrap)
+            .any(|child| child.value().name() == "a");
+        return (!plain || !has_link).then_some(true);
+    }
+    if heading {
+        return Some(false);
+    }
+    if bold {
+        // bold text alone on its line is used as a heading
+        let alone = element
+            .parent()
+            .and_then(ElementRef::wrap)
+            .is_some_and(|parent| {
+                matches!(parent.value().name(), "p" | "div") && element_text(&parent) == text
+            });
+        return alone.then_some(false);
+    }
+    None
+}
+
+fn names_updates(text: &str) -> bool {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| {
+            matches!(
+                word,
+                "update" | "updates" | "patch" | "patches" | "hotfix" | "hotfixes"
+            )
+        })
+}
+
+/// What the page calls an update: the link's own words, else the line it sits on, else the name
+/// inside the magnet, else a number.
+fn update_name(
+    element: &ElementRef<'_>,
+    image_sel: &Selector,
+    magnet: &str,
+    number: usize,
+) -> String {
+    let label = element_label(element, image_sel);
+    if !label.is_empty() && !generic_magnet_label(&label) {
+        return shorten(&label);
+    }
+    if let Some(parent) = element.parent().and_then(ElementRef::wrap) {
+        let links = parent
+            .descendants()
+            .filter_map(ElementRef::wrap)
+            .filter(|child| child.value().name() == "a")
+            .count();
+        let own = element_text(element);
+        let line = element_text(&parent);
+        let line = line
+            .strip_suffix(own.as_str())
+            .unwrap_or(&line)
+            .trim_end_matches(|c: char| c.is_whitespace() || ":-–—|([".contains(c));
+        if links <= 1
+            && !line.is_empty()
+            && !generic_magnet_label(line)
+            && line.chars().count() <= MAX_UPDATE_NAME
+        {
+            return line.to_string();
+        }
+    }
+    magnet_display_name(magnet)
+        .map(|name| clean_text(name))
+        .filter(|name| !name.is_empty())
+        .map(|name| shorten(&name))
+        .unwrap_or_else(|| format!("Update {number}"))
+}
+
+fn shorten(value: &str) -> String {
+    if value.chars().count() <= MAX_UPDATE_NAME {
+        return value.to_string();
+    }
+    let mut short: String = value.chars().take(MAX_UPDATE_NAME - 1).collect();
+    short.push('…');
+    short
 }
 
 fn find_first_search_result(base: &Url, source: &str, query: &str) -> Option<(Url, String)> {
@@ -427,6 +648,7 @@ fn parse_page(base: &Url, source: &str) -> ParsedPage {
             url: canonical,
             image,
             kind: "magnet".into(),
+            updates: Vec::new(),
         });
     }
 
@@ -840,6 +1062,78 @@ mod tests {
             "https://example.test/search-test-ha-release/"
         );
         assert!(result.1.contains("Search Test Ha Complete Release"));
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+
+    fn base() -> Url {
+        Url::parse("https://example.test/sample-game/").unwrap()
+    }
+
+    const PAGE: &str = r##"
+        <h1>Sample Game + Update 3</h1>
+        <p><a href="magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&amp;dn=Sample+Game">magnet</a></p>
+        <h3>Game Updates</h3>
+        <ul>
+          <li><a href="magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&amp;dn=u1">Update v1.0 to v1.1</a></li>
+          <li>Update v1.1 to v1.2: <a href="magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc">magnet</a></li>
+          <li><a href="magnet:?xt=urn:btih:dddddddddddddddddddddddddddddddddddddddd&amp;dn=Sample+Hotfix+4"><strong>Download</strong></a></li>
+          <li><a href="/about/">About</a> <a href="magnet:?xt=urn:btih:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee">magnet</a></li>
+          <li><a href="#top">Back to top</a> <a href="javascript:void(0)">Nothing</a></li>
+        </ul>
+        <h3>Screenshots</h3>
+        <a href="magnet:?xt=urn:btih:ffffffffffffffffffffffffffffffffffffffff&amp;dn=Mirror">Mirror</a>
+    "##;
+
+    #[test]
+    fn lists_the_magnets_under_an_updates_heading() {
+        let updates = find_updates(&base(), PAGE);
+        let names: Vec<&str> = updates.iter().map(|update| update.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Update v1.0 to v1.1", "Update v1.1 to v1.2", "Sample Hotfix 4", "About", "Update 5"]
+        );
+        assert!(updates[0].url.contains("bbbbbbbb"));
+    }
+
+    #[test]
+    fn other_links_under_the_heading_are_kept_to_open_in_the_browser() {
+        let updates = find_updates(&base(), PAGE);
+        let kinds: Vec<&str> = updates.iter().map(|update| update.kind.as_str()).collect();
+        assert_eq!(kinds, ["magnet", "magnet", "magnet", "link", "magnet"]);
+        assert_eq!(updates[3].url, "https://example.test/about/");
+    }
+
+    #[test]
+    fn the_main_download_is_the_first_magnet_outside_the_updates() {
+        let (main, updates) =
+            split_release(parse_page(&base(), PAGE).items, find_updates(&base(), PAGE)).unwrap();
+        assert!(main.url.contains("aaaaaaaa"));
+        assert_eq!(updates.len(), 5);
+    }
+
+    #[test]
+    fn updates_listed_before_the_main_download_do_not_replace_it() {
+        let page = r##"
+            <p><strong>Game Updates</strong><br>
+              <a href="magnet:?xt=urn:btih:1111111111111111111111111111111111111111&amp;dn=Patch+One">Patch One</a></p>
+            <p><strong>Download</strong></p>
+            <a href="magnet:?xt=urn:btih:2222222222222222222222222222222222222222&amp;dn=Full+Game">Full Game</a>
+        "##;
+        let base = Url::parse("https://example.test/full-game/").unwrap();
+        let (main, updates) = split_release(parse_page(&base, page).items, find_updates(&base, page)).unwrap();
+        assert!(main.url.contains("22222222"));
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].name, "Patch One");
+    }
+
+    #[test]
+    fn a_page_without_an_updates_heading_has_no_updates() {
+        let page = r##"<h2>Download</h2><a href="magnet:?xt=urn:btih:3333333333333333333333333333333333333333">Update pack and game</a>"##;
+        assert!(find_updates(&base(), page).is_empty());
     }
 }
 

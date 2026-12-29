@@ -83,10 +83,11 @@
 
   // sample torrents for the Download tab
   let tNext = 10;
+  let seeding = false;   // sharing after a download finishes: off unless turned on in the settings
   const T = (key, name, state, total, done, down) => ({ key, id: Number(key.slice(1)), name, state, total_bytes: total, progress_bytes: done, uploaded_bytes: 0, down_bps: down, up_bps: down ? 180e3 : 0, eta_secs: down ? (total - done) / down : null, peers: down ? 23 : 0, seeders: down ? 9 : 0, error: null, folder: 'C:\\Users\\You\\Downloads' });
   const torrents = [
     T('t1', 'debian-13.2.0-amd64-netinst.iso', 'downloading', 754e6, 301e6, 6.4e6),
-    { ...T('t2', 'Big Buck Bunny (open movie)', 'seeding', 276e6, 276e6, 0), cover: 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1621690/library_600x900.jpg' },
+    { ...T('t2', 'Big Buck Bunny (open movie)', 'done', 276e6, 276e6, 0), cover: 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1621690/library_600x900.jpg' },
     T('t3', 'Sintel 4K', 'paused', 4.1e9, 1.2e9, 0),
   ];
   // speeds wander like real ones: a slow swell, a faster ripple and some noise
@@ -105,7 +106,7 @@
       if (t.state === 'downloading') {
         t.progress_bytes = Math.min(t.total_bytes, t.progress_bytes + t.down_bps);
         t.eta_secs = (t.total_bytes - t.progress_bytes) / t.down_bps;
-        if (t.progress_bytes >= t.total_bytes) { t.state = 'seeding'; t.down_bps = 0; }
+        if (t.progress_bytes >= t.total_bytes) { t.state = seeding ? 'seeding' : 'done'; t.down_bps = 0; if (!seeding) t.up_bps = 0; }
       }
       if (t.state === 'fetching' && Math.random() < 0.3) { t.state = 'downloading'; t.total_bytes = 1.5e9; t.down_bps = 4.2e6; t.peers = 12; t.seeders = 4; t.id = Number(t.key.slice(1)); }
     }
@@ -139,7 +140,9 @@
     },
     search_web_source: ({ query }) => {
       if (/^(none|zzz)/i.test(query)) throw `No result on this website has "${query}" in its title.`;
-      return { name: query, url: `magnet:?xt=urn:btih:${hex40(query.toLowerCase())}&dn=${encodeURIComponent(query)}`, image: coverFor(query), kind: 'magnet' };
+      // a title with "plus" in it comes back with a few updates, the way some pages list them
+      const updates = /plus/i.test(query) ? [...['Update v1.0 to v1.1', 'Update v1.1 to v1.2', 'Hotfix 3'].map((name) => ({ name, kind: 'magnet', url: `magnet:?xt=urn:btih:${hex40(`${query}${name}`.toLowerCase())}&dn=${encodeURIComponent(`${query} ${name}`)}` })), { name: 'Update v1.2 to v1.3 (direct file)', kind: 'link', url: 'https://files.example.com/update-1-3' }] : [];
+      return { name: query, url: `magnet:?xt=urn:btih:${hex40(query.toLowerCase())}&dn=${encodeURIComponent(query)}`, image: coverFor(query), kind: 'magnet', updates };
     },
     scrape_web_library: ({ url }) => ({ source_url: url, title: 'Sample website', image: null, scanned_pages: 1, items: [] }),
     download_web_file: ({ url, folder, name }) => new Promise((resolve) => {
@@ -157,11 +160,12 @@
     torrent_set_cover: () => null,
     torrent_reset_cover: () => null,
     torrent_set_limits: () => null,
+    torrent_set_seeding: ({ on }) => { seeding = on; for (const t of torrents) { if (t.total_bytes && t.progress_bytes >= t.total_bytes && ['seeding', 'done'].includes(t.state)) { t.state = on ? 'seeding' : 'done'; if (!on) t.up_bps = 0; } } return null; },
     torrent_pause: ({ key }) => { const t = torrents.find((x) => x.key === key); t.state = 'paused'; t.down_bps = 0; t.up_bps = 0; },
-    torrent_resume: ({ key }) => { const t = torrents.find((x) => x.key === key); t.state = 'downloading'; t.down_bps = 5.1e6; t.base = 5.1e6; t.peers = 18; },
+    torrent_resume: ({ key }) => { const t = torrents.find((x) => x.key === key); if (t.state === 'done') { t.state = 'seeding'; return; } t.state = 'downloading'; t.down_bps = 5.1e6; t.base = 5.1e6; t.peers = 18; },
     torrent_remove: ({ key }) => { const i = torrents.findIndex((x) => x.key === key); if (i >= 0) torrents.splice(i, 1); },
     torrent_downloading: () => torrents.some((t) => t.state === 'downloading'),
-    app_version: () => '1.0.0',
+    app_version: () => '1.1.0',
     get_settings: () => ({ destination: 'D:\\' }),
     save_settings: () => null,
     queue_state: () => queue,
@@ -174,6 +178,7 @@
     steam_running: () => false,
     pick_folder: () => 'D:\\',
     open_folder: () => null,
+    open_link: ({ url }) => { window.open(url, '_blank', 'noopener'); return null; },
     // open index.html#update to preview the self-update flow
     check_update: () => (location.hash === '#update' ? { version: '2.0.2', notes: 'Preview of the update flow.' } : null),
     install_update: () => new Promise(() => {

@@ -346,6 +346,15 @@ fn torrent_set_limits(app: AppHandle, state: tauri::State<'_, AppState>, down_kb
     settings::save(&app, &settings)
 }
 
+/// Keep sharing finished downloads or not. Saved in settings and applied right away.
+#[tauri::command]
+fn torrent_set_seeding(app: AppHandle, state: tauri::State<'_, AppState>, on: bool) -> CmdResult<()> {
+    state.torrents.set_seeding(on);
+    let mut settings = state.settings.lock().unwrap();
+    settings.torrent_seed = Some(on);
+    settings::save(&app, &settings)
+}
+
 fn kbps_limits(down_kbps: u32, up_kbps: u32) -> torrent::Limits {
     let bps = |k: u32| (k > 0).then(|| k.saturating_mul(1024));
     torrent::Limits { down_bps: bps(down_kbps), up_bps: bps(up_kbps) }
@@ -406,6 +415,11 @@ async fn search_web_source(
     query: String,
 ) -> CmdResult<web_library::WebLibraryItem> {
     web_library::search_source(&url, &query).await
+}
+
+#[tauri::command]
+fn open_link(url: String) -> CmdResult<()> {
+    web_library::open_link(&url)
 }
 
 #[tauri::command]
@@ -551,6 +565,7 @@ pub fn run() {
             let covers = covers::Covers::new(&data_dir, art.clone());
             let torrents = torrent::Torrents::new(data_dir, downloads, covers.clone());
             torrents.set_limits(kbps_limits(settings.torrent_down_kbps.unwrap_or(0), settings.torrent_up_kbps.unwrap_or(0)));
+            torrents.set_seeding(settings.torrent_seed.unwrap_or(false));
             // Resume unfinished downloads from last time in the background.
             if torrents.has_saved_session() {
                 let t = torrents.clone();
@@ -596,7 +611,9 @@ pub fn run() {
             torrent_set_cover,
             torrent_reset_cover,
             torrent_set_limits,
+            torrent_set_seeding,
             scrape_web_library,
+            open_link,
             inspect_web_source,
             search_web_source,
             download_web_file,

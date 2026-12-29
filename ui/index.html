@@ -8,15 +8,17 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="booting">
-  <!-- The approved lockup (design/logo/intro.html), drawn once. app.js stamps a copy into every
+  <!-- The approved lockup (mark: design/logo-2/b-shelf.svg), drawn once. app.js stamps a copy into every
        [data-logo] slot: the splash and the sidebar. Paths are used exactly as supplied. -->
   <template id="logo-tpl">
-    <svg viewBox="25.36 0 1069.26 256" role="img" aria-label="Steam Transfer">
+    <svg viewBox="-46 0 1140.62 256" role="img" aria-label="Steam Transfer">
         <g class="st-lockup">
-          <g class="st-mark">
-            <path class="st-half st-half--top" d="M81.61 64A24 24 0 0 1 105.61 40L148.7 40A24 24 0 0 1 165.67 80.97L122.58 124.06A24 24 0 0 1 81.61 107.09Z"/>
-            <path class="st-half st-half--bottom" d="M133.42 131.94A24 24 0 0 1 174.39 148.91L174.39 192A24 24 0 0 1 150.39 216L107.3 216A24 24 0 0 1 90.33 175.03Z"/>
-            <path class="st-trace" d="M152.87 70.31A30 37 0 1 0 128 128A30 37 0 1 1 103.13 185.69"/>
+          <g class="st-mark" transform="translate(-9 17.6) scale(0.8)">
+            <rect class="st-shelf" x="24" y="212" width="208" height="20" rx="6"/>
+            <rect class="st-spine st-spine--a" x="48" y="76" width="44" height="124" rx="8"/>
+            <rect class="st-spine st-spine--b" x="104" y="44" width="44" height="156" rx="8"/>
+            <rect class="st-spine st-spine--tip" x="160" y="76" width="44" height="124" rx="8"/>
+            <path class="st-trace" d="M30 222H226"/>
           </g>
           <g class="st-word">
             <path class="st-glyph" style="--i:0" d="M302.45 84.99A25.62 26 0 1 0 282.26 127A7 7 0 0 0 282.26 113A11.62 12 0 1 1 291.41 93.61A7 7 0 0 0 302.45 84.99ZM282.26 127A11.62 12 0 1 1 273.11 146.39A7 7 0 0 0 262.07 155.01A25.62 26 0 1 0 282.26 113A7 7 0 0 0 282.26 127Z"/>
@@ -64,7 +66,7 @@
     </defs>
   </svg>
 
-  <!-- Opening: the approved intro (intro.js), then the lockup travels to the sidebar. -->
+  <!-- Opening: the intro (intro.js), then the lockup travels to the sidebar. -->
   <div class="st-splash" id="stSplash" aria-label="Steam Transfer">
     <div class="st-bg" id="stBg"></div>
     <div class="st-logo" id="stLogo" data-logo role="img" aria-label="Steam Transfer"></div>
@@ -95,7 +97,7 @@
         </button>
       </nav>
       <div class="side-foot">
-        <button class="version" id="version" title="Check for updates">v1.0.0</button>
+        <button class="version" id="version" title="Check for updates">v1.1.0</button>
       </div>
     </aside>
 

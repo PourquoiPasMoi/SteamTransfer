@@ -104,7 +104,7 @@ fn http_url(raw: &str) -> CmdResult<Url> {
 
 fn client() -> CmdResult<reqwest::Client> {
     reqwest::Client::builder()
-        .user_agent(concat!("SteamTransfer/", env!("CARGO_PKG_VERSION"), " website-library"))
+        .user_agent(concat!("GameLibrary/", env!("CARGO_PKG_VERSION"), " website-library"))
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(45))
         .redirect(reqwest::redirect::Policy::limited(8))

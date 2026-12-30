@@ -26,7 +26,7 @@ if (publishOnly) {
     process.exit(1);
   }
 }
-const notes = args.join(' ') || `Steam Transfer v${version}`;
+const notes = args.join(' ') || `Game Library v${version}`;
 const tag = `v${version}`;
 
 // Which GitHub account/repo: taken from the origin remote, e.g. https://github.com/<owner>/<repo>.git
@@ -64,12 +64,12 @@ run('git', ['push', 'origin', tag]);
 
 // Collect the installer + signature under names without spaces, and write the updater manifest.
 const bundle = 'src-tauri/target/release/bundle/nsis';
-const built = join(bundle, `Steam Transfer_${version}_x64-setup.exe`);
+const built = join(bundle, `Game Library_${version}_x64-setup.exe`);
 if (!existsSync(built) || !existsSync(`${built}.sig`)) throw new Error(`No signed build for ${version} at ${built}`);
 const dist = 'src-tauri/target/release-upload';
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
-const asset = `Steam-Transfer_${version}_x64-setup.exe`;
+const asset = `Game-Library_${version}_x64-setup.exe`;
 copyFileSync(built, join(dist, asset));
 copyFileSync(`${built}.sig`, join(dist, `${asset}.sig`));
 const signature = readFileSync(`${built}.sig`, 'utf8').trim();
@@ -87,6 +87,6 @@ writeFileSync(join(dist, 'latest.json'), JSON.stringify({
 console.log(`\n== Publishing ${tag} to ${owner}/${repo}`);
 run('gh', ['release', 'create', tag,
   join(dist, asset), join(dist, `${asset}.sig`), join(dist, 'latest.json'),
-  '--repo', `${owner}/${repo}`, '--title', `Steam Transfer ${tag}`, '--notes', notes, '--latest', '--verify-tag'],
+  '--repo', `${owner}/${repo}`, '--title', `Game Library ${tag}`, '--notes', notes, '--latest', '--verify-tag'],
 { env: ghEnv });
 console.log(`\nDone: https://github.com/${owner}/${repo}/releases/tag/${tag}`);

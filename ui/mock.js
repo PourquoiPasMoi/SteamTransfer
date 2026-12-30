@@ -165,7 +165,7 @@
     torrent_resume: ({ key }) => { const t = torrents.find((x) => x.key === key); if (t.state === 'done') { t.state = 'seeding'; return; } t.state = 'downloading'; t.down_bps = 5.1e6; t.base = 5.1e6; t.peers = 18; },
     torrent_remove: ({ key }) => { const i = torrents.findIndex((x) => x.key === key); if (i >= 0) torrents.splice(i, 1); },
     torrent_downloading: () => torrents.some((t) => t.state === 'downloading'),
-    app_version: () => '1.1.0',
+    app_version: () => '1.2.0',
     get_settings: () => ({ destination: 'D:\\' }),
     save_settings: () => null,
     queue_state: () => queue,

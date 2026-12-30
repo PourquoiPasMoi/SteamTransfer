@@ -389,6 +389,13 @@ fn torrent_reset_cover(state: tauri::State<'_, AppState>, name: String) {
     state.covers.reset(&name);
 }
 
+/// Cover addresses for a Steam game that has no artwork on this PC (newer games use paths that can't be guessed).
+#[tauri::command]
+async fn steam_cover_urls(app: AppHandle, app_id: String) -> CmdResult<Vec<String>> {
+    let covers = app.state::<AppState>().covers.clone();
+    Ok(covers.steam_cover_urls(&app_id).await)
+}
+
 #[tauri::command]
 async fn torrent_downloading(app: AppHandle) -> CmdResult<bool> {
     let torrents = app.state::<AppState>().torrents.clone();
@@ -486,12 +493,12 @@ async fn install_update(app: AppHandle) -> CmdResult<()> {
         .await
         .map_err(|e| format!("Download failed: {e}"))?;
 
-    let dir = std::env::temp_dir().join("SteamTransfer-update");
+    let dir = std::env::temp_dir().join("GameLibrary-update");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let installer = dir.join(format!("Steam-Transfer_{}_x64-setup.exe", update.version));
+    let installer = dir.join(format!("Game-Library_{}_x64-setup.exe", update.version));
     std::fs::write(&installer, &bytes).map_err(|e| format!("Could not save the update: {e}"))?;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let helper = dir.join("steam-transfer-update-helper.exe");
+    let helper = dir.join("game-library-update-helper.exe");
     std::fs::copy(&me, &helper).map_err(|e| format!("Could not prepare the updater: {e}"))?;
 
     let _ = app.emit("update-installing", ());
@@ -610,6 +617,7 @@ pub fn run() {
             pick_cover_image,
             torrent_set_cover,
             torrent_reset_cover,
+            steam_cover_urls,
             torrent_set_limits,
             torrent_set_seeding,
             scrape_web_library,
@@ -619,5 +627,5 @@ pub fn run() {
             download_web_file,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Steam Transfer");
+        .expect("error while running Game Library");
 }

@@ -1,5 +1,5 @@
 'use strict';
-/* Steam Transfer 2 - UI. Vanilla JS, no build step.
+/* Game Library - UI. Vanilla JS, no build step.
    Talks to the Rust side through window.__TAURI__ (or ui/mock.js when opened in a normal browser). */
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -258,6 +258,13 @@ const coverSources = (item) => (item.torrent
   : [item.art, cdn(item.app_id, 'library_600x900.jpg'), cdn(item.app_id, 'header.jpg')].filter(Boolean));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Newer Steam games keep their artwork under paths that can't be guessed; Steam's store is asked once per game. */
+const storeArtCache = new Map();
+function storeArt(appId) {
+  if (!storeArtCache.has(appId)) storeArtCache.set(appId, call('steam_cover_urls', { appId: String(appId) }).then((urls) => (Array.isArray(urls) ? urls : []), () => []));
+  return storeArtCache.get(appId);
+}
+
 function placeholderArt(cover, layers, item) {
   cover.classList.add('placeholder');
   for (const layer of layers) {
@@ -278,8 +285,14 @@ function fillArt(cover, layers, item) {
     layer.append(img);
     return img;
   });
-  imgs[0].onerror = () => {
+  let asked = false;
+  imgs[0].onerror = async () => {
     n++;
+    if (n >= sources.length && !asked && item.app_id && !item.torrent && !item.web) {
+      asked = true;
+      const known = new Set(sources);
+      sources.push(...(await storeArt(item.app_id)).filter((u) => !known.has(u)));
+    }
     if (n < sources.length) imgs.forEach((i) => { i.src = sources[n]; });
     else placeholderArt(cover, layers, item);
   };
@@ -364,7 +377,7 @@ function skeletonEl(i) {
 
 function emptyState(items) {
   if (S.mode === 'backup') {
-    if (!S.games.length) return note('No Steam games found', 'Steam Transfer couldn\'t find any installed Steam games on this PC. If Steam is installed somewhere unusual, start Steam once and press Refresh.', [h('button', { class: 'btn primary', onclick: refreshAll }, icon('refresh', 'ico-spin'), 'Refresh')]);
+    if (!S.games.length) return note('No Steam games found', 'Game Library couldn\'t find any installed Steam games on this PC. If Steam is installed somewhere unusual, start Steam once and press Refresh.', [h('button', { class: 'btn primary', onclick: refreshAll }, icon('refresh', 'ico-spin'), 'Refresh')]);
   } else if (S.mode === 'download') {
     if (!downloadItems().length) {
       if (activeWebLibrary()) return note('Search this website', 'Type a title in the search box at the top and press Enter. The first match is added here with its magnet link and cover.', []);
@@ -1020,7 +1033,7 @@ async function chooseRestoreTarget() {
   if (!picked) { renderLocation(); return; }
   const lib = await call('detect_library', { path: picked });
   if (!lib) {
-    const choice = await dialog('Create a Steam library there?', `There's no Steam library at ${picked} yet.\n\nSteam Transfer can create one and add it to Steam for you, so restored games show up as installed. Steam needs to be closed for this.`, [['Cancel', ''], ['Create library', 'primary', 'create']]);
+    const choice = await dialog('Create a Steam library there?', `There's no Steam library at ${picked} yet.\n\nGame Library can create one and add it to Steam for you, so restored games show up as installed. Steam needs to be closed for this.`, [['Cancel', ''], ['Create library', 'primary', 'create']]);
     if (choice === 'create') return createLibraryAt(picked, 'restore');
     renderLocation();
     return;
@@ -1780,7 +1793,7 @@ async function checkForUpdate(manual) {
       if (manual) showUpdateDialog();
     } else {
       pill.classList.add('hidden');
-      if (manual) toast('You\'re up to date', `Steam Transfer ${S.version} is the latest version.`, 'ok');
+      if (manual) toast('You\'re up to date', `Game Library ${S.version} is the latest version.`, 'ok');
     }
   } catch (e) {
     if (manual) toast('Couldn\'t check for updates', String(e), 'err');
@@ -1795,7 +1808,7 @@ async function showUpdateDialog() {
     return dialog('Finish your transfers first', 'A backup or restore is still running. Update once the queue is empty so nothing is interrupted.', [['OK', 'primary']]);
   }
   const choice = await dialog(`Version ${u.version} is ready`,
-    `${u.notes || 'A new version of Steam Transfer is available.'}\n\nThe app will download it, install it and restart. Your backups and settings are not touched.`,
+    `${u.notes || 'A new version of Game Library is available.'}\n\nThe app will download it, install it and restart. Your backups and settings are not touched.`,
     [['Later', ''], ['Install & restart', 'primary', 'install']]);
   if (choice !== 'install') return;
 
@@ -1837,7 +1850,7 @@ function renderUpdateDeck() {
     key: 'update', state: 'update', verb: 'Updating to', name: `v${u.version}`, p: pct,
     pctText: u.total || installing ? `${pct.toFixed(0)}%` : '',
     route: [{ label: 'GitHub', icon: 'globe' }, { label: 'This PC', icon: 'pc' }], art: [],
-    stats: installing ? 'Installing. Steam Transfer will restart by itself'
+    stats: installing ? 'Installing. Game Library will restart by itself'
       : u.total ? `Downloading from GitHub · ${fmtBytes(u.done)} / ${fmtBytes(u.total)}` : 'Connecting to GitHub',
     file: installing ? 'Your backups and settings are not touched.' : '',
   });
@@ -2208,14 +2221,14 @@ async function opening() {
   const splash = $('#stSplash'), body = document.body, brand = $('#brandLogo');
   const finish = () => { body.classList.remove('booting', 'entering'); brand.classList.remove('pending'); splash.remove(); };
   const still = /intro=(\d+)/.exec(location.hash);
-  if (still) { playSteamTransferIntro(splash, { at: +still[1] }); return; }   // preview: hold the splash at one moment
+  if (still) { playIntro(splash, { at: +still[1] }); return; }   // preview: hold the splash at one moment
   const safety = setTimeout(finish, 9000);
   try {
     let skipped = false;
     const skip = () => { skipped = true; splash.getAnimations({ subtree: true }).forEach((a) => a.finish()); };
     splash.addEventListener('click', skip, { once: true });
     addEventListener('keydown', skip, { once: true });
-    await new Promise((done) => playSteamTransferIntro(splash, { onDone: done }));
+    await new Promise((done) => playIntro(splash, { onDone: done }));
     await Promise.race([appReady, sleep(1500)]);
     if (reducedMotion()) { await sleep(450); return finish(); }
     if (!skipped) await sleep(160);

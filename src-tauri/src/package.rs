@@ -211,14 +211,14 @@ pub fn scan_binder(binder: &Path) -> Vec<Package> {
 
 pub fn readme_text(game: &Game, bytes: u64) -> String {
     let manifest = game.manifest_path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    let title = format!("{} STEAM TRANSFER BACKUP", game.name.to_uppercase());
+    let title = format!("{} GAME LIBRARY BACKUP", game.name.to_uppercase());
     format!(
         "{title}\r\n{underline}\r\n\r\n\
 Updated: {now}\r\nSteam app ID: {id}\r\nSteam build: {build}\r\nGame folder: {dir}\r\nCopied data: {size}\r\n\r\n\
 EASIEST WAY TO RESTORE\r\n----------------------\r\n\
 1. Install Steam on the other PC, sign in, and create a Steam Library (Settings > Storage).\r\n\
 2. Exit Steam completely (including the tray icon).\r\n\
-3. Run Steam Transfer, open the Restore tab, choose this drive and the target library.\r\n\
+3. Run Game Library, open the Restore tab, choose this drive and the target library.\r\n\
 4. Start Steam once the game shows Restored. Allow it to verify or update if asked.\r\n\r\n\
 MANUAL RESTORE\r\n--------------\r\n\
 1. Exit Steam.\r\n\

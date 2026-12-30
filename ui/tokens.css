@@ -1,4 +1,4 @@
-/* Steam Transfer - design tokens. Every colour, radius, space, type size and motion value
+/* Game Library - design tokens. Every colour, radius, space, type size and motion value
    the interface uses lives in this file, so the palette can be swapped here and nowhere else.
    Brand colours (paper, citron) come from design/logo/ui-palette.css and are not signed off yet. */
 :root {

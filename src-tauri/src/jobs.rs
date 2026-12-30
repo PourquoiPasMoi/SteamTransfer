@@ -287,7 +287,7 @@ pub(crate) fn backup_game(game: &Game, binder: &Path, extra_jobs: Vec<FileJob>, 
         engine::list_tree(&game.game_path, &game_dest, &mut game_jobs).map_err(|e| Stop::Failed(format!("Could not read the game folder: {e}")))?;
 
         let _ = writeln!(log, "============================================================");
-        let _ = writeln!(log, "Steam Transfer {} {} started: {}", env!("CARGO_PKG_VERSION"), if was_complete { "update" } else { "backup" }, now_string());
+        let _ = writeln!(log, "Game Library {} {} started: {}", env!("CARGO_PKG_VERSION"), if was_complete { "update" } else { "backup" }, now_string());
         let _ = writeln!(log, "Game: {} (App {}) build {}", game.name, game.app_id, game.build_id);
         let _ = writeln!(log, "Source: {}", game.game_path.display());
         let _ = writeln!(log, "Package: {}", pkg.display());

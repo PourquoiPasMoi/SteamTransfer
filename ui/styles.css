@@ -1,4 +1,4 @@
-/* Steam Transfer - interface styles. Values come from tokens.css; nothing here hard-codes a colour.
+/* Game Library - interface styles. Values come from tokens.css; nothing here hard-codes a colour.
    Signature: the slip, a diagonal cut that slides one half away from the other (the logo's idea).
    It marks the active mode, the head of a transfer and the line that moves across a cover as it arrives. */
 
@@ -34,7 +34,7 @@ button:disabled { cursor: default; }
   background: radial-gradient(ellipse 60% 50% at 50% 48%, var(--st-citron-wash), transparent 70%), var(--st-bg);
   transition: opacity 520ms var(--st-ease-io);
 }
-.st-logo { position: relative; width: min(86vw, 940px); }
+.st-logo { position: relative; width: min(76vw, 828px); }
 .st-logo svg, .brand-logo svg { display: block; width: 100%; height: auto; overflow: visible; }
 .st-shelf, .st-spine { fill: var(--st-paper); transform-box: fill-box; transform-origin: 50% 100%; }
 /* the last game leans out of the row: 15 degrees about its bottom right corner */
@@ -76,7 +76,7 @@ body.entering .side-foot { animation-delay: 200ms; }
   border-right: 1px solid var(--st-border);
 }
 .brand { height: 64px; flex: none; display: flex; align-items: center; padding: 0 var(--st-4); }
-.brand-logo { width: 179px; }
+.brand-logo { width: 158px; }
 .brand-logo svg { pointer-events: none; }
 .nav { position: relative; display: flex; flex-direction: column; gap: var(--st-1); padding: var(--st-2) var(--st-3); --i: 0; }
 .nav-ind {

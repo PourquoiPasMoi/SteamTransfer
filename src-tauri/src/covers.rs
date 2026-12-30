@@ -335,7 +335,7 @@ impl Covers {
     fn client() -> Option<reqwest::Client> {
         reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(12))
-            .user_agent(concat!("SteamTransfer/", env!("CARGO_PKG_VERSION"), " (personal desktop app)"))
+            .user_agent(concat!("GameLibrary/", env!("CARGO_PKG_VERSION"), " (personal desktop app)"))
             .build()
             .ok()
     }
@@ -421,6 +421,17 @@ impl Covers {
             }
         }
         Ok(None)
+    }
+
+    /// Artwork addresses for a Steam game whose cover is not in Steam's local cache.
+    pub async fn steam_cover_urls(&self, app_id: &str) -> Vec<String> {
+        if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
+            return Vec::new();
+        }
+        match Self::client() {
+            Some(client) => self.steam_artwork(&client, app_id).await,
+            None => Vec::new(),
+        }
     }
 
     /// Exact artwork addresses from Steam's store service: the tall library cover first, then the

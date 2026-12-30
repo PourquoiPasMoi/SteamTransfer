@@ -1,4 +1,4 @@
-# Steam Transfer
+# Game Library
 
 A small Windows app for moving Steam games around without downloading them again. Back a game up
 to an external drive, restore it on another PC, move it between Steam libraries, and download
@@ -52,7 +52,7 @@ different website.
 
 ## Install
 
-Download `Steam-Transfer_x.y.z_x64-setup.exe` from the [latest release](../../releases/latest)
+Download `Game-Library_x.y.z_x64-setup.exe` from the [latest release](../../releases/latest)
 and run it. On startup the app checks this repository's latest release and offers to install
 newer versions (this can be turned off in the settings).
 

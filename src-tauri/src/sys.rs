@@ -225,7 +225,7 @@ pub fn close_stuck_copies() -> usize {
     0
 }
 
-/// Helper mode used by the self-updater (`steam-transfer.exe --apply-update <pid> <installer> <app>`),
+/// Helper mode used by the self-updater (`game-library.exe --apply-update <pid> <installer> <app>`),
 /// run from a temporary copy of the exe so the installer can replace the real one:
 /// wait for the app to close (force it after 20 s), run the installer, wait for it, reopen the app.
 #[cfg(windows)]

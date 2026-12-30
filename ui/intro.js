@@ -1,6 +1,6 @@
 'use strict';
-/* Steam Transfer opening animation; app.js decides when it runs and what happens after it. */
-/* playSteamTransferIntro(root, options)
+/* Game Library opening animation; app.js decides when it runs and what happens after it. */
+/* playIntro(root, options)
    root     the .st-splash element (or any ancestor of .st-logo)
    options  { onDone: fn, at: ms (freeze at a time, for stills), reduced: bool }
    returns  a Promise that resolves when the intro has finished (about 1.95 s).
@@ -8,7 +8,7 @@
    after the other, each settling with a small bounce; 620-1120 a light runs along the shelf, left
    to right, like a transfer; 860-1300 as the light arrives the last game tips out of the row and
    rocks to rest; 1050-1650 the symbol glides left; 1200-1930 letters rise in one by one. */
-function playSteamTransferIntro(root, options) {
+function playIntro(root, options) {
   options = options || {};
   var reduced = options.reduced != null ? options.reduced
     : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,7 +20,7 @@ function playSteamTransferIntro(root, options) {
   root.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
   if (reduced) { return Promise.resolve().then(function () { if (options.onDone) options.onDone(); }); }
 
-  var SHIFT = 429.21;                          /* symbol-centred start, in logo units */
+  var SHIFT = 361.27;                          /* symbol-centred start, in logo units */
   var OUT = 'cubic-bezier(.22,1,.36,1)', INOUT = 'cubic-bezier(.65,0,.35,1)';
   var list = [];
   function go(el, frames, o) {                      /* o.ease applies to every keyframe segment unless it sets its own */

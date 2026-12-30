@@ -379,23 +379,25 @@ pub fn scan_all() -> Vec<Game> {
 pub fn find_art(steam_root: &Path, app_id: &str) -> Option<PathBuf> {
     let cache = steam_root.join("appcache").join("librarycache");
     let folder = cache.join(app_id);
-    let names = ["library_600x900.jpg", "library_600x900_2x.jpg", "library_600x900.png"];
-    for name in names {
-        let p = folder.join(name);
-        if p.is_file() {
-            return Some(p);
-        }
-    }
-    // Newer Steam builds nest assets one level deeper: librarycache/<id>/<hash>/library_600x900.jpg
+    // Steam renamed the tall cover: older games keep library_600x900, newer ones only have library_capsule.
+    let names = [
+        "library_600x900.jpg",
+        "library_600x900_2x.jpg",
+        "library_600x900.png",
+        "library_capsule.jpg",
+        "library_capsule_2x.jpg",
+        "library_capsule.png",
+    ];
+    // Assets sit in the game's folder or one level deeper: librarycache/<id>/<hash>/<name>
+    let mut folders = vec![folder.clone()];
     if let Ok(entries) = fs::read_dir(&folder) {
-        for entry in entries.flatten() {
-            if entry.path().is_dir() {
-                for name in names {
-                    let p = entry.path().join(name);
-                    if p.is_file() {
-                        return Some(p);
-                    }
-                }
+        folders.extend(entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    for name in names {
+        for dir in &folders {
+            let p = dir.join(name);
+            if p.is_file() {
+                return Some(p);
             }
         }
     }
@@ -468,6 +470,23 @@ mod tests {
         let out = add_library_entry(&real, Path::new(r"Z:\SteamLibrary"), "1").unwrap();
         assert_eq!(vdf::values(&out, "path").len(), vdf::values(&real, "path").len() + 1);
         assert!(out.starts_with(&real[..real.rfind('}').unwrap()].trim_end_matches(['\t', ' '])));
+    }
+
+    #[test]
+    fn finds_the_cover_under_both_of_steams_names() {
+        let root = std::env::temp_dir().join(format!("steam-transfer-art-{}", std::process::id()));
+        let cache = root.join("appcache").join("librarycache");
+        let old = cache.join("10").join("library_600x900.jpg");
+        let new = cache.join("20").join("abc123").join("library_capsule.jpg");
+        let wide = cache.join("930000001").join("def456").join("library_header.jpg");
+        for file in [&old, &new, &wide] {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, b"x").unwrap();
+        }
+        assert_eq!(find_art(&root, "10"), Some(old));
+        assert_eq!(find_art(&root, "20"), Some(new));
+        assert_eq!(find_art(&root, "930000001"), None);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
